@@ -54,6 +54,7 @@ export const FactorioServers: CollectionConfig = {
       name: 'port',
       type: 'number',
       unique: true,
+      access: { update: () => false },
       admin: { position: 'sidebar', readOnly: true, description: 'Auto-assigned from 34197-34206' },
     },
     {

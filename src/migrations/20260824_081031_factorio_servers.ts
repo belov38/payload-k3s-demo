@@ -24,11 +24,10 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
 
 export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
   await db.execute(sql`
-   ALTER TABLE "factorio_servers" DISABLE ROW LEVEL SECURITY;
-  DROP TABLE "factorio_servers" CASCADE;
-  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_factorio_servers_fk";
-  
+   ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_factorio_servers_fk";
   DROP INDEX "payload_locked_documents_rels_factorio_servers_id_idx";
   ALTER TABLE "payload_locked_documents_rels" DROP COLUMN "factorio_servers_id";
+  ALTER TABLE "factorio_servers" DISABLE ROW LEVEL SECURITY;
+  DROP TABLE "factorio_servers" CASCADE;
   DROP TYPE "public"."enum_factorio_servers_desired_state";`)
 }

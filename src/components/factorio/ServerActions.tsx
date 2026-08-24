@@ -10,7 +10,13 @@ const STATUS_COLOR: Record<string, string> = {
   missing: '#c62828',
 }
 
-export function ServerActions({ id }: { id: string }) {
+export function ServerActions({
+  id,
+  onAction,
+}: {
+  id: string
+  onAction?: (desiredState: 'running' | 'stopped') => void
+}) {
   const { servers, refresh } = useFactorioStatuses()
   const [busy, setBusy] = useState(false)
   const s = servers[id]
@@ -18,7 +24,8 @@ export function ServerActions({ id }: { id: string }) {
   const act = async (action: 'start' | 'stop') => {
     setBusy(true)
     try {
-      await fetch(`/api/factorio-servers/${id}/${action}`, { method: 'POST', credentials: 'include' })
+      const res = await fetch(`/api/factorio-servers/${id}/${action}`, { method: 'POST', credentials: 'include' })
+      if (res.ok) onAction?.(action === 'start' ? 'running' : 'stopped')
       await refresh()
     } finally {
       setBusy(false)
