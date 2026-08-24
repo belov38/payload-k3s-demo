@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: payload
+  namespace: payload
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: payload.k3s.belov.ai
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: payload
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - payload.k3s.belov.ai
+      secretName: payload-tls

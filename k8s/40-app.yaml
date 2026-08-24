@@ -1,0 +1,106 @@
+# Media uploads are stored on a local-path PVC, so the app runs as a single replica
+# with Recreate strategy. Switch to S3 storage (@payloadcms/storage-s3) to scale out.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: payload-media
+  namespace: payload
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payload
+  namespace: payload
+  labels:
+    app: payload
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: payload
+  template:
+    metadata:
+      labels:
+        app: payload
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      containers:
+        - name: payload
+          image: ghcr.io/belov38/payload-k3s-demo:latest
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: PAYLOAD_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: payload
+                  key: PAYLOAD_SECRET
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: payload-db-app
+                  key: uri
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: media
+              mountPath: /app/media
+            # Next.js writes its image/fetch cache here; keep root fs read-only
+            - name: next-cache
+              mountPath: /app/.next/cache
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: media
+          persistentVolumeClaim:
+            claimName: payload-media
+        - name: next-cache
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payload
+  namespace: payload
+spec:
+  selector:
+    app: payload
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

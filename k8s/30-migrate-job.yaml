@@ -1,0 +1,45 @@
+# Runs `payload migrate` against payload-db. Re-run on every release, before the Deployment:
+#   kubectl replace --force -f k8s/30-migrate-job.yaml && kubectl -n payload wait --for=condition=complete job/payload-migrate --timeout=300s
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: payload-migrate
+  namespace: payload
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: payload-migrate
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+        - name: migrate
+          image: ghcr.io/belov38/payload-k3s-demo-migrate:latest
+          env:
+            - name: PAYLOAD_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: payload
+                  key: PAYLOAD_SECRET
+            # CNPG generates <cluster>-app with a ready-to-use connection URI
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: payload-db-app
+                  key: uri
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
