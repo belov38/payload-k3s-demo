@@ -38,7 +38,7 @@ spec:
         fsGroup: 1001
       containers:
         - name: payload
-          image: ghcr.io/belov38/payload-k3s-demo:356af6d
+          image: ghcr.io/belov38/payload-k3s-demo:16a27ab
           ports:
             - name: http
               containerPort: 3000
