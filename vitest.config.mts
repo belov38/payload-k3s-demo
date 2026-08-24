@@ -8,5 +8,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     include: ['tests/int/**/*.int.spec.ts'],
+    // Int tests share one real Postgres DB; running files in parallel races
+    // on shared collections (e.g. factorio-servers port allocation).
+    fileParallelism: false,
   },
 })

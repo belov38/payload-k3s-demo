@@ -1,6 +1,6 @@
-import { APIError, type CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig, type PayloadRequest } from 'payload'
 import { allocatePort, PortPoolExhaustedError } from '../factorio/ports'
-import { ensureServer, deleteServer } from '../factorio/ops'
+import { ensureServer, deleteServer, getStatuses } from '../factorio/ops'
 import type { ServerSpec } from '../factorio/manifests'
 
 // Int tests and local dev without a cluster set FACTORIO_K8S_DISABLED=1.
@@ -23,6 +23,14 @@ export const toServerSpec = (doc: FactorioServerDoc): ServerSpec => ({
   desiredState: doc.desiredState,
   port: doc.port,
 })
+
+const setDesiredState = (desiredState: 'running' | 'stopped') => async (req: PayloadRequest) => {
+  if (!req.user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const id = req.routeParams?.id as string
+  if (!id) return Response.json({ error: 'Missing id' }, { status: 400 })
+  const doc = await req.payload.update({ collection: 'factorio-servers', id, data: { desiredState } })
+  return Response.json({ id: doc.id, desiredState: doc.desiredState })
+}
 
 export const FactorioServers: CollectionConfig = {
   slug: 'factorio-servers',
@@ -104,4 +112,28 @@ export const FactorioServers: CollectionConfig = {
       },
     ],
   },
+  endpoints: [
+    {
+      path: '/statuses',
+      method: 'get',
+      handler: async (req: PayloadRequest) => {
+        if (!req.user) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        const { docs } = await req.payload.find({ collection: 'factorio-servers', pagination: false, depth: 0 })
+        const statuses = k8sDisabled() ? {} : await getStatuses()
+        const host = process.env.FACTORIO_PUBLIC_HOST || '88.99.251.101'
+        return Response.json({
+          servers: docs.map((d) => ({
+            id: d.id,
+            name: d.name,
+            port: d.port,
+            address: `${host}:${d.port}`,
+            desiredState: d.desiredState,
+            status: statuses[`fs-${d.id}`] ?? 'missing',
+          })),
+        })
+      },
+    },
+    { path: '/:id/start', method: 'post', handler: setDesiredState('running') },
+    { path: '/:id/stop', method: 'post', handler: setDesiredState('stopped') },
+  ],
 }
