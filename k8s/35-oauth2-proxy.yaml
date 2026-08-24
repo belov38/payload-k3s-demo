@@ -1,0 +1,87 @@
+# All traffic to payload.k3s.belov.ai goes Traefik -> oauth2-proxy -> payload.
+# oauth2-proxy authenticates against Keycloak realm `demo` and forwards identity as
+# X-Forwarded-User / X-Forwarded-Email headers, which Payload uses for JIT provisioning.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oauth2-proxy
+  namespace: payload
+  labels:
+    app: oauth2-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: oauth2-proxy
+  template:
+    metadata:
+      labels:
+        app: oauth2-proxy
+    spec:
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.4
+          args:
+            - --provider=oidc
+            - --provider-display-name=Keycloak
+            - --oidc-issuer-url=https://keycloak.k3s.belov.ai/realms/demo
+            - --code-challenge-method=S256
+            - --redirect-url=https://payload.k3s.belov.ai/oauth2/callback
+            - --upstream=http://payload.payload.svc.cluster.local:80
+            - --http-address=0.0.0.0:4180
+            - --email-domain=*
+            - --reverse-proxy=true
+            - --cookie-secure=true
+            - --cookie-name=_oauth2_proxy_payload
+            - --skip-provider-button=true
+            - --pass-user-headers=true
+            # Allow /oauth2/sign_out?rd=<keycloak logout url>
+            - --whitelist-domain=keycloak.k3s.belov.ai
+          env:
+            - name: OAUTH2_PROXY_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: oauth2-proxy-payload
+                  key: client-id
+            - name: OAUTH2_PROXY_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: oauth2-proxy-payload
+                  key: client-secret
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: oauth2-proxy-payload
+                  key: cookie-secret
+          ports:
+            - name: http
+              containerPort: 4180
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 4180
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: 4180
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oauth2-proxy
+  namespace: payload
+  labels:
+    app: oauth2-proxy
+spec:
+  selector:
+    app: oauth2-proxy
+  ports:
+    - name: http
+      port: 4180
+      targetPort: 4180

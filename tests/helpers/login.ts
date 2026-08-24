@@ -1,31 +1,23 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
+import type { Browser, BrowserContext } from '@playwright/test'
 
 export interface LoginOptions {
-  page: Page
-  serverURL?: string
+  browser: Browser
   user: {
     email: string
-    password: string
+    sub: string
   }
 }
 
 /**
- * Logs the user into the admin panel via the login page.
+ * There is no login form: the app trusts oauth2-proxy identity headers.
+ * Returns a browser context that sends them with every request.
  */
-export async function login({
-  page,
-  serverURL = 'http://localhost:3000',
-  user,
-}: LoginOptions): Promise<void> {
-  await page.goto(`${serverURL}/admin/login`)
-
-  await page.fill('#field-email', user.email)
-  await page.fill('#field-password', user.password)
-  await page.click('button[type="submit"]')
-
-  await page.waitForURL(`${serverURL}/admin`)
-
-  const dashboardArtifact = page.locator('span[title="Dashboard"]')
-  await expect(dashboardArtifact).toBeVisible()
+export async function loginContext({ browser, user }: LoginOptions): Promise<BrowserContext> {
+  return browser.newContext({
+    extraHTTPHeaders: {
+      'X-Forwarded-User': user.sub,
+      'X-Forwarded-Email': user.email,
+      'X-Forwarded-Preferred-Username': user.email,
+    },
+  })
 }

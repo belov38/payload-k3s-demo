@@ -1,9 +1,10 @@
 import { getPayload } from 'payload'
 import config from '../../src/payload.config.js'
 
+// Identity as oauth2-proxy would forward it; see src/auth/oauth2ProxyStrategy.ts
 export const testUser = {
   email: 'dev@payloadcms.com',
-  password: 'test',
+  sub: 'e2e-test-user',
 }
 
 /**

@@ -53,6 +53,9 @@ spec:
                 secretKeyRef:
                   name: payload-db-app
                   key: uri
+            # Admin logout button target: oauth2-proxy sign-out, then Keycloak session logout
+            - name: LOGOUT_URL
+              value: /oauth2/sign_out?rd=https%3A%2F%2Fkeycloak.k3s.belov.ai%2Frealms%2Fdemo%2Fprotocol%2Fopenid-connect%2Flogout%3Fclient_id%3Dpayload
           readinessProbe:
             httpGet:
               path: /health

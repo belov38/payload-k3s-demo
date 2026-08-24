@@ -1,13 +1,38 @@
 import type { CollectionConfig } from 'payload'
 
+import { oauth2ProxyStrategy } from '../auth/oauth2ProxyStrategy'
+
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: {
     useAsTitle: 'email',
   },
-  auth: true,
+  auth: {
+    // No passwords: identity comes from oauth2-proxy headers only
+    disableLocalStrategy: true,
+    strategies: [oauth2ProxyStrategy],
+  },
   fields: [
-    // Email added by default
-    // Add more fields as needed
+    {
+      name: 'email',
+      type: 'email',
+      required: true,
+      unique: true,
+    },
+    {
+      name: 'name',
+      type: 'text',
+    },
+    {
+      name: 'sub',
+      type: 'text',
+      required: true,
+      unique: true,
+      index: true,
+      admin: {
+        readOnly: true,
+        description: 'Keycloak subject id (X-Forwarded-User)',
+      },
+    },
   ],
 }

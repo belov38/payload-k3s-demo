@@ -17,6 +17,11 @@ export default buildConfig({
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    components: {
+      logout: {
+        Button: '/components/LogoutButton#LogoutButton',
+      },
+    },
   },
   collections: [Users, Media],
   editor: lexicalEditor(),
