@@ -20,7 +20,7 @@ spec:
         runAsGroup: 1000
       containers:
         - name: migrate
-          image: ghcr.io/belov38/payload-k3s-demo-migrate:latest
+          image: ghcr.io/belov38/payload-k3s-demo-migrate:356af6d
           env:
             - name: PAYLOAD_SECRET
               valueFrom:
